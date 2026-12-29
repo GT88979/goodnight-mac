@@ -1,0 +1,27 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  offline:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -B -m unittest discover -s tests -v
+      - name: Check tracked files
+        run: python -B tests/check_public.py
+      - name: Check Git Bash launcher
+        shell: bash
+        run: bash -n windows/login.sh
+      - name: Check Windows PowerShell scripts
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\tests\Check-Windows.ps1

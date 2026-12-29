@@ -1,0 +1,9 @@
+{
+  "python": "C:/Tools/Python312/python.exe",
+  "gitBash": "%ProgramFiles%/Git/bin/bash.exe",
+  "codex": "",
+  "workRoot": "%USERPROFILE%/CodexWork",
+  "projectRoots": [],
+  "proxy": "",
+  "nativeResume": false
+}

@@ -1,0 +1,43 @@
+# Local settings and credentials
+settings.json
+*.local.*
+.env
+.env.*
+.ssh/
+.codex/
+*.pem
+*.key
+*.pfx
+*.pub
+id_*
+authorized_keys
+known_hosts
+auth.json
+# Local status, user requests and generated archives
+CHECKPOINT.md
+pre-unattended/
+*.log
+*.sqlite*
+*.db
+*.xml
+*.jsonl
+active-ssh.json
+checkpoint.json
+prompt.txt
+state.txt
+result.txt
+project.txt
+WINJOB-*.md
+jobs/
+logs/
+dist/
+*.zip
+# Editors and dependencies
+.DS_Store
+._*
+.vscode/
+.idea/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/

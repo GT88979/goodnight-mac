@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Submit a task via SSH and read the result after reconnecting."""
+import argparse
+import base64
+import datetime
+import json
+import os
+import re
+import secrets
+import subprocess
+import sys
+
+
+def main():
+    parser = argparse.ArgumentParser(description="通过 SSH 向 Windows 提交 Codex 后台任务")
+    parser.add_argument("--host", default=os.environ.get("WINJOB_HOST", "winjob-host"),
+                        help="SSH config 中的主机别名，默认 winjob-host")
+    commands = parser.add_subparsers(dest="action", required=True)
+    run = commands.add_parser("run", help="提交任务，默认每次新建目录")
+    run.add_argument("prompt", nargs="?", help="任务描述，省略时从标准输入读取")
+    target = run.add_mutually_exclusive_group()
+    target.add_argument("--folder", help=r"使用允许范围内的项目绝对路径，例如 E:/Projects/demo")
+    target.add_argument("--project", help=r"工作根目录下的项目名，可重复使用")
+    commands.add_parser("list", help="查看最近 20 次任务")
+    for action in ("status", "log", "result", "stop"):
+        commands.add_parser(action).add_argument("id")
+    args = parser.parse_args()
+    host = args.host
+    del args.host
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", host):
+        parser.error("请使用 SSH config 中的主机别名")
+    if args.action == "run":
+        if args.prompt is None:
+            args.prompt = sys.stdin.read()
+        if not args.prompt.strip():
+            parser.error("任务描述不能为空")
+        args.id = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-") + secrets.token_hex(3)
+        args.project = args.project or args.id
+        if (not re.fullmatch(r"[\w-][\w -]{0,62}[\w-]|[\w-]", args.project)
+                or re.fullmatch(r"CON|PRN|AUX|NUL|COM\d|LPT\d", args.project, re.I)):
+            parser.error("项目名仅支持文字、数字、下划线、连字符及内部空格，不能是 Windows 设备名")
+        print("任务编号", args.id, flush=True)
+    if args.action != "list" and not re.fullmatch(r"\d{8}-\d{6}-[0-9a-f]{6}", args.id):
+        parser.error("任务编号格式不正确")
+    request = vars(args)
+    payload = base64.b64encode(json.dumps(request, ensure_ascii=False).encode()) + b"\n"
+    # Keep the prompt out of command lines. The dispatcher lives in an administrator-owned folder.
+    bootstrap = """
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    try {
+        $raw = [Convert]::FromBase64String([Console]::In.ReadLine())
+        $request = [Text.Encoding]::UTF8.GetString($raw) | ConvertFrom-Json
+        & "$env:ProgramData\\CodexWinSSH\\worker.ps1" -Request $request
+    } catch {
+        [Console]::WriteLine('ERROR: ' + $_.Exception.Message)
+        exit 1
+    }
+    """
+    encoded = base64.b64encode(bootstrap.encode("utf-16le")).decode()
+    cmd = ["ssh", "-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", host, "powershell.exe",
+           "-NoLogo", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded]
+    try:
+        return subprocess.run(cmd, input=payload, timeout=45).returncode
+    except OSError as exc:
+        print(f"SSH 启动失败，{exc}", file=sys.stderr)
+        return 1
+    except subprocess.TimeoutExpired:
+        print("连接超时，请先用 winjob list 核对编号，避免重复提交。", file=sys.stderr)
+        return 124
+
+
+if __name__ == "__main__":
+    sys.exit(main())

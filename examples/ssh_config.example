@@ -1,0 +1,17 @@
+# Documentation addresses only. Replace the host, user and both key paths.
+Host winjob-host
+    HostName 192.0.2.20
+    User example-user
+    IdentityFile ~/.ssh/example_jobs
+
+Host codex-workstation
+    HostName 192.0.2.20
+    User example-user
+    IdentityFile ~/.ssh/example_codex
+
+Host winjob-host codex-workstation
+    IdentitiesOnly yes
+    StrictHostKeyChecking yes
+    ForwardAgent no
+    ServerAliveInterval 15
+    ServerAliveCountMax 4
